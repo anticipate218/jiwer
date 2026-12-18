@@ -22,9 +22,22 @@ Provide a simple CLI wrapper for JiWER. The CLI does not support custom transfor
 
 import pathlib
 
+from codecs import BOM_UTF8
+from contextlib import contextmanager
+from io import TextIOWrapper
+
 import click
 
 import jiwer
+
+
+@contextmanager
+def _open_transcript(path: pathlib.Path):
+    with path.open("rb") as raw:
+        # Keep the platform default for transcripts without a UTF-8 signature.
+        encoding = "utf-8-sig" if raw.peek(len(BOM_UTF8)).startswith(BOM_UTF8) else None
+        with TextIOWrapper(raw, encoding=encoding) as f:
+            yield f
 
 
 @click.command()
@@ -85,12 +98,12 @@ def cli(
     alignment.
 
     """
-    with reference_file.open("r") as f:
+    with _open_transcript(reference_file) as f:
         reference_sentences = [
             ln.strip() for ln in f.readlines() if len(ln.strip()) > 1
         ]
 
-    with hypothesis_file.open("r") as f:
+    with _open_transcript(hypothesis_file) as f:
         hypothesis_sentences = [
             ln.strip() for ln in f.readlines() if len(ln.strip()) > 1
         ]
